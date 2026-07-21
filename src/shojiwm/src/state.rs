@@ -1042,6 +1042,7 @@ impl ShojiWM {
             runtime_paths.script_path,
             runtime_paths.config_path,
         )
+        .with_package_loader(runtime_paths.package_loader_register_path)
         .with_working_dir(runtime_paths.working_dir);
         let config_error_report = match evaluator.preload() {
             Ok(()) => None,

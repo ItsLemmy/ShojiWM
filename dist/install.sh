@@ -93,6 +93,8 @@ cp -a "$REPO_ROOT/packages/shoji_wm" "$RUNTIME_STAGE/packages/"
 cp -a "$REPO_ROOT/packages/config" "$RUNTIME_STAGE/packages/"
 cp "$REPO_ROOT/tools/decoration-runtime.ts" "$RUNTIME_STAGE/tools/"
 cp "$REPO_ROOT/tools/evaluate-decoration.ts" "$RUNTIME_STAGE/tools/"
+cp "$REPO_ROOT/tools/register-shoji-package-loader.mjs" "$RUNTIME_STAGE/tools/"
+cp "$REPO_ROOT/tools/shoji-package-loader.mjs" "$RUNTIME_STAGE/tools/"
 
 echo ">> npm ci for installed TypeScript runtime"
 npm --prefix "$RUNTIME_STAGE" ci

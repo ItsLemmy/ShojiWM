@@ -1595,6 +1595,14 @@ impl NodeDecorationEvaluator {
         self
     }
 
+    pub fn with_package_loader(mut self, register_path: impl Into<PathBuf>) -> Self {
+        let register_path = register_path.into();
+        let mut import_arg = OsString::from("--import=");
+        import_arg.push(register_path.as_os_str());
+        self.base_args.push(import_arg);
+        self
+    }
+
     pub fn with_command(
         program: impl Into<PathBuf>,
         base_args: Vec<OsString>,
@@ -2663,20 +2671,33 @@ fn runtime_environment_snapshot() -> std::collections::BTreeMap<String, String> 
     .collect()
 }
 
-fn apply_decoration_runtime_node_options(command: &mut Command) {
-    let extra = std::env::var("SHOJI_DECORATION_RUNTIME_NODE_OPTIONS")
-        .ok()
-        .map(|value| value.trim().to_string())
-        .filter(|value| !value.is_empty());
-    let Some(extra) = extra else {
-        return;
-    };
+const PRESERVE_SYMLINKS_NODE_OPTION: &str = "--preserve-symlinks";
 
-    let merged = match std::env::var("NODE_OPTIONS") {
-        Ok(existing) if !existing.trim().is_empty() => format!("{} {}", existing.trim(), extra),
-        _ => extra,
-    };
+fn apply_decoration_runtime_node_options(command: &mut Command) {
+    let inherited = std::env::var("NODE_OPTIONS").ok();
+    let extra = std::env::var("SHOJI_DECORATION_RUNTIME_NODE_OPTIONS").ok();
+    let merged = merge_decoration_runtime_node_options(inherited.as_deref(), extra.as_deref());
     command.env("NODE_OPTIONS", merged);
+}
+
+fn merge_decoration_runtime_node_options(inherited: Option<&str>, extra: Option<&str>) -> String {
+    let inherited = inherited.map(str::trim).filter(|value| !value.is_empty());
+    let extra = extra.map(str::trim).filter(|value| !value.is_empty());
+    let preserves_symlinks = inherited
+        .into_iter()
+        .chain(extra)
+        .flat_map(str::split_whitespace)
+        .any(|option| option == PRESERVE_SYMLINKS_NODE_OPTION);
+
+    let mut options = Vec::with_capacity(3);
+    if !preserves_symlinks {
+        // Config files are commonly symlinked from a dotfiles repository. Keeping the logical
+        // path lets imports from those files resolve against the config project's node_modules.
+        options.push(PRESERVE_SYMLINKS_NODE_OPTION);
+    }
+    options.extend(inherited);
+    options.extend(extra);
+    options.join(" ")
 }
 
 impl Drop for NodeDecorationRuntime {
@@ -4802,5 +4823,31 @@ mod tests {
         };
 
         assert!(validate_popup_effect_config(effects).is_ok());
+    }
+
+    #[test]
+    fn decoration_runtime_preserves_symlinked_config_paths_by_default() {
+        assert_eq!(
+            merge_decoration_runtime_node_options(None, None),
+            PRESERVE_SYMLINKS_NODE_OPTION
+        );
+    }
+
+    #[test]
+    fn decoration_runtime_merges_node_options_without_duplicating_symlink_option() {
+        assert_eq!(
+            merge_decoration_runtime_node_options(
+                Some("--trace-warnings --preserve-symlinks"),
+                Some("--enable-source-maps"),
+            ),
+            "--trace-warnings --preserve-symlinks --enable-source-maps"
+        );
+        assert_eq!(
+            merge_decoration_runtime_node_options(
+                Some("--trace-warnings"),
+                Some("--enable-source-maps"),
+            ),
+            "--preserve-symlinks --trace-warnings --enable-source-maps"
+        );
     }
 }

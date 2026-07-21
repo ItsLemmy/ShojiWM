@@ -26,6 +26,7 @@ pub struct DecorationRuntimePaths {
     pub working_dir: PathBuf,
     pub tsx_program: PathBuf,
     pub script_path: PathBuf,
+    pub package_loader_register_path: PathBuf,
     pub config_path: PathBuf,
 }
 
@@ -72,6 +73,8 @@ fn development_paths(options: &RuntimePathOptions) -> DecorationRuntimePaths {
             .clone()
             .or_else(|| std::env::var_os("SHOJI_DECORATION_RUNTIME").map(PathBuf::from))
             .unwrap_or_else(|| runtime_dir.join("tools/decoration-runtime.ts")),
+        package_loader_register_path: runtime_dir
+            .join("tools/register-shoji-package-loader.mjs"),
         config_path: options
             .config_path
             .clone()
@@ -113,6 +116,8 @@ fn installed_paths(options: &RuntimePathOptions) -> DecorationRuntimePaths {
             .clone()
             .or_else(|| std::env::var_os("SHOJI_DECORATION_RUNTIME").map(PathBuf::from))
             .unwrap_or_else(|| runtime_dir.join("tools/decoration-runtime.ts")),
+        package_loader_register_path: runtime_dir
+            .join("tools/register-shoji-package-loader.mjs"),
         config_path,
     }
 }
